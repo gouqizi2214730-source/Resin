@@ -69,6 +69,13 @@ jobs:
               Copy-Item -Path $src -Destination $item -Recurse -Force
             }
           }
+          if ((git status --porcelain).Length -gt 0) {
+            git add -A
+            git commit -m "chore(sync): auto-sync upstream Resinat/Resin [skip ci]" || $true
+            git push origin HEAD:master || $true
+          }
+          $verNum = "1.3.${{ github.run_number }}"
+          (Get-Content "desktop_gui/__init__.py" -Raw) -replace '__version__\s*=\s*"[^"]+"', "__version__ = `"$verNum`"" | Set-Content "desktop_gui/__init__.py" -Encoding UTF8
 
       - name: Setup Node.js 22 & Build Embedded WebUI
         uses: actions/setup-node@v4
@@ -93,7 +100,7 @@ jobs:
           GOOS: "windows"
           GOARCH: "amd64"
         run: |
-          $ver = "v1.3.2"
+          $ver = "${{ inputs.release_tag || format('v1.3.{0}', github.run_number) }}"
           $commit = (git rev-parse --short=8 HEAD)
           $buildTime = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
           go build -trimpath -tags "with_quic with_wireguard with_grpc with_utls" `
@@ -218,7 +225,7 @@ jobs:
           GOOS: "linux"
           GOARCH: "arm64"
         run: |
-          VERSION="v1.3.2"
+          VERSION="${{ inputs.release_tag || format('v1.3.{0}', github.run_number) }}"
           GIT_COMMIT=$(git rev-parse --short=8 HEAD)
           BUILD_TIME=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
@@ -275,6 +282,7 @@ jobs:
           mkdir -p ../dist_apk
           BUILT_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           echo "Found Gradle signed APK: $BUILT_APK"
+          cp "$BUILT_APK" ../dist_apk/Resin-${{ inputs.release_tag || format('v1.3.{0}', github.run_number) }}-arm64-v8a.apk
           cp "$BUILT_APK" ../dist_apk/Resin-v1.3.2-arm64-v8a.apk
 
           APKSIGNER_BIN=$(find $ANDROID_HOME/build-tools -name "apksigner" | sort -V | tail -n 1)
@@ -287,7 +295,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: dist_apk/Resin-v1.3.2-arm64-v8a.apk
+          path: dist_apk/*.apk
           retention-days: 5
 
   publish-release:
@@ -307,7 +315,7 @@ jobs:
         run: |
           ls -lh release_assets/
           test -f release_assets/Resin-Setup-win64.exe
-          test -f release_assets/Resin-v1.3.2-arm64-v8a.apk
+          test -f release_assets/*.apk
 
       - name: Create Release Notes
         run: |
@@ -328,14 +336,15 @@ jobs:
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag || 'v1.3.2' }}
-          name: "Resin 智能代理池网关 ${{ inputs.release_tag || 'v1.3.2' }} (Android 安装修复自适应 APK & Win11 中文安装器)"
+          tag_name: ${{ inputs.release_tag || format('v1.3.{0}', github.run_number) }}
+          make_latest: true
+          name: "Resin 智能代理池网关 ${{ inputs.release_tag || format('v1.3.{0}', github.run_number) }} (Android 自适应 APK & Win11 中文安装器)"
           body_path: release_notes.md
           draft: false
           prerelease: false
           overwrite_files: true
           files: |
             release_assets/Resin-Setup-win64.exe
-            release_assets/Resin-v1.3.2-arm64-v8a.apk
+            release_assets/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
