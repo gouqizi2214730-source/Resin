@@ -1,0 +1,81 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.resinat.resin.android'
+    compileSdk 35
+
+    splits {
+        abi {
+            enable true
+            reset()
+            include "arm64-v8a"
+            universalApk false
+        }
+    }
+
+    defaultConfig {
+        applicationId "com.resinat.resin.gateway"
+        minSdk 26
+        targetSdk 35
+        versionCode 132
+        versionName "1.3.2"
+    }
+
+    signingConfigs {
+        release {
+            def ksFile = file("resin-keystore.jks")
+            if (ksFile.exists()) {
+                storeFile ksFile
+                storePassword "resin_release_store"
+                keyAlias "resin_key"
+                keyPassword "resin_release_store"
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig file("resin-keystore.jks").exists() ? signingConfigs.release : signingConfigs.debug
+        }
+        debug {
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+    }
+
+    lint {
+        abortOnError = false
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
+}
