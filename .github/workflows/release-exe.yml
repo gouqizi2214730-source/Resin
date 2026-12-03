@@ -6,7 +6,7 @@ on:
       release_tag:
         description: "Release Tag (e.g. v1.3.2)"
         required: false
-        default: "v1.3.2"
+        default: ""
   push:
     branches:
       - master
@@ -283,13 +283,12 @@ jobs:
           BUILT_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           echo "Found Gradle signed APK: $BUILT_APK"
           cp "$BUILT_APK" ../dist_apk/Resin-${{ inputs.release_tag || format('v1.3.{0}', github.run_number) }}-arm64-v8a.apk
-          cp "$BUILT_APK" ../dist_apk/Resin-v1.3.2-arm64-v8a.apk
 
           APKSIGNER_BIN=$(find $ANDROID_HOME/build-tools -name "apksigner" | sort -V | tail -n 1)
           if [ -n "$APKSIGNER_BIN" ]; then
-            "$APKSIGNER_BIN" verify -v --min-sdk-version 21 ../dist_apk/Resin-v1.3.2-arm64-v8a.apk
+            "$APKSIGNER_BIN" verify -v --min-sdk-version 21 ../dist_apk/Resin-${{ inputs.release_tag || format('v1.3.{0}', github.run_number) }}-arm64-v8a.apk
           fi
-          ls -lh ../dist_apk/Resin-v1.3.2-arm64-v8a.apk
+          ls -lh ../dist_apk/
 
       - name: Upload Android APK Artifact
         uses: actions/upload-artifact@v4
@@ -315,7 +314,7 @@ jobs:
         run: |
           ls -lh release_assets/
           test -f release_assets/Resin-Setup-win64.exe
-          test -f release_assets/*.apk
+          ls release_assets/*.apk >/dev/null
 
       - name: Create Release Notes
         run: |
